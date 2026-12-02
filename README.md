@@ -4,6 +4,7 @@
 [![Release & Packages](https://github.com/Sehaan-1/OpsSteward/actions/workflows/release.yml/badge.svg)](https://github.com/Sehaan-1/OpsSteward/actions/workflows/release.yml)
 [![Release](https://img.shields.io/github/v/release/Sehaan-1/OpsSteward?color=6d28d9)](https://github.com/Sehaan-1/OpsSteward/releases)
 [![Live Demo](https://img.shields.io/badge/Vercel-Live%20App-000000?logo=vercel)](https://ops-steward-smoky.vercel.app)
+[![Demo Video](https://img.shields.io/badge/Demo-61s%20Walkthrough-e11d48?logo=youtube&logoColor=white)](#demo-walkthrough)
 [![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB?logo=python&logoColor=white)](backend/.python-version)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?logo=fastapi&logoColor=white)](backend/main.py)
 [![Next.js](https://img.shields.io/badge/Next.js-15%20%7C%20TypeScript-000000?logo=nextdotjs)](frontend/package.json)
@@ -15,6 +16,16 @@
 - **Live Web App:** [ops-steward-smoky.vercel.app](https://ops-steward-smoky.vercel.app)
 - **Live API:** [ops-steward-backend.vercel.app/health](https://ops-steward-backend.vercel.app/health)
 - **Container Packages:** `ghcr.io/sehaan-1/opssteward-backend` & `ghcr.io/sehaan-1/opssteward-frontend`
+
+---
+
+## Demo Walkthrough
+
+[![OpsSteward end-to-end walkthrough](docs/demo.webp)](https://github.com/Sehaan-1/OpsSteward/releases/download/v2.0.0/opssteward-demo.mp4)
+
+> **Plays automatically inline above** · [Watch / download full 1440×860 MP4 walkthrough (61s)](https://github.com/Sehaan-1/OpsSteward/releases/download/v2.0.0/opssteward-demo.mp4)
+>
+> *Walkthrough covers: loading a repository board & RBAC role → `Balanced` autonomy → streaming read-only research & risk-scored approval gates → inspecting ghost board previews → rejecting with feedback → editing a proposal → Mission Report & latency telemetry → Activity ledger & LangGraph time-travel Rewind.*
 
 ---
 
