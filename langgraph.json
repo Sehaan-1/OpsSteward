@@ -1,0 +1,7 @@
+{
+  "dependencies": ["./backend"],
+  "graphs": {
+    "ops_steward": "./backend/steward/agent.py:langgraph_agent"
+  },
+  "python_version": "3.11"
+}

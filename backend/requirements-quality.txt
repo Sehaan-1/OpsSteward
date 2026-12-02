@@ -1,0 +1,4 @@
+# Pinned so local checks and CI run the same versions.
+ruff==0.17.6
+mypy==1.20.2
+types-PyYAML==6.0.12.20261122

@@ -1,0 +1,297 @@
+@import "./theme.css";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * OpsSteward — remade frontend.
+ * Colour scheme: Lavender Steel (#8E93CB) · Coral Rush (#F8769C) · Blossom Vapor (#FFDBED).
+ *
+ * Built against the installed modern-web-guidance skills:
+ *   • Typography — rem sizes, unitless line-height, text-align: start, 60ch measure,
+ *     text-wrap balance/pretty, clamp() headings, no ornate fonts, no all-caps emphasis
+ *   • Card — <article> root, regions as direct children (no .card__body wrappers),
+ *     subgrid alignment, :has() for media
+ *   • Content-first noise reduction — compact persistent bars, remove competing boxes,
+ *     hide secondary content
+ *   • CSS Layout — intrinsic sizing, logical properties, container queries
+ *   • Design tokens — Tier 1 literal shades + Tier 2 semantic tokens
+ */
+
+/* ── Cascade layers ─────────────────────────────────────────────────────────── */
+@layer reset, base, theme, components, utilities;
+
+/* ── reset ─────────────────────────────────────────────────────────────── */
+@layer reset {
+  * { box-sizing: border-box; }
+  h1, h2, h3, h4, p, ul, ol, dl, blockquote { margin: 0; }
+  ul, ol { padding-left: 1.5rem; }
+  button, input, textarea, select { font: inherit; }
+}
+
+/* ── base ──────────────────────────────────────────────────────────────── */
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color-scheme: light dark;
+  }
+
+  body {
+    @apply antialiased;
+    font-feature-settings: "cv11", "ss01", "tnum";
+    /* Tier 2 semantic surface token (design tokens skill) */
+    background-color: var(--s-surface);
+    background-image: var(--page-gradient);
+    color: var(--s-text-primary);
+    /* Typography skill: unitless line-height, text-align: start (LTR/RTL) */
+    line-height: 1.5;
+    text-align: start;
+    min-block-size: 100dvh;
+    /* Typography skill: rem font size honoring browser preferences */
+    font-size: 1rem;
+  }
+
+  /* Skip link (content-first noise reduction / accessibility skill) */
+  a.skip-link {
+    position: fixed;
+    inset-block-start: 1rem;
+    inset-inline-start: 1rem;
+    z-index: 50;
+    padding: 0.5rem 1rem;
+    border-radius: 0.5rem;
+    background: var(--s-accent);
+    color: #fff;
+    font-weight: 600;
+    text-decoration: none;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    box-shadow: var(--card-shadow);
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+  }
+  a.skip-link:focus-visible {
+    outline: 3px solid var(--s-focus-ring);
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible,
+  [role="button"]:focus-visible,
+  [role="radio"]:focus-visible,
+  [role="tab"]:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px rgb(var(--c-white)), 0 0 0 4px var(--s-focus-ring);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* ── theme ─────────────────────────────────────────────────────────────── */
+@layer theme {
+  :root {
+    /* Visual effects skill: gradient interpolated in oklab */
+    --page-gradient: linear-gradient(
+      to bottom var(--in-oklab, in oklab),
+      rgb(var(--c-lavender-400)) 0%,
+      rgb(var(--c-coral-300)) 45%,
+      rgb(var(--c-blossom-50)) 100%
+    );
+    --card-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 6px 18px -8px rgb(0 0 0 / 0.08);
+  }
+  :root[data-theme="dark"] {
+    --page-gradient: none;
+    --card-shadow: 0 1px 2px rgb(0 0 0 / 0.15), 0 6px 18px -8px rgb(0 0 0 / 0.3);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --page-gradient: none;
+      --card-shadow: 0 1px 2px rgb(0 0 0 / 0.15), 0 6px 18px -8px rgb(0 0 0 / 0.3);
+    }
+  }
+  @supports (background: linear-gradient(in oklab, white, black)) {
+    :root { --in-oklab: in oklab; }
+  }
+}
+
+/* ── components ────────────────────────────────────────────────────────── */
+@layer components {
+  /* Card skill: minimal card — content sets the height, subtle boundary */
+  .card {
+    @apply rounded-2xl p-3;
+    border: 1px solid var(--s-border-soft);
+    background: var(--s-surface-raised);
+    box-shadow: var(--card-shadow);
+    /* Typography skill: no fixed height on text containers */
+    min-block-size: auto;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap;
+    border: 1px solid var(--s-border-soft);
+    background: var(--s-surface-raised);
+    color: var(--s-text-secondary);
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+  .btn-primary {
+    @apply btn;
+    background: var(--s-accent);
+    color: #fff;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--s-accent-hover);
+  }
+  .btn-accent {
+    @apply btn;
+    background: rgb(var(--c-lavender-600));
+    color: #fff;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  }
+  .btn-accent:hover:not(:disabled) {
+    background: rgb(var(--c-lavender-700));
+  }
+  .btn-ghost {
+    @apply btn;
+    background: transparent;
+    color: var(--s-text-secondary);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--s-surface-raised);
+  }
+  .btn-outline {
+    @apply btn;
+    border: 1px solid var(--s-border-soft);
+    background: var(--s-surface-raised);
+    color: var(--s-text-primary);
+  }
+  .btn-outline:hover:not(:disabled) {
+    background: var(--s-surface-raised);
+    border-color: var(--s-focus-ring);
+  }
+
+  .field {
+    @apply w-full rounded-xl px-3 py-2 text-sm placeholder:text-stone-400 focus:outline-none;
+    border: 1px solid var(--s-border-soft);
+    background: var(--s-surface-raised);
+    color: var(--s-text-primary);
+  }
+  .field:focus {
+    border-color: var(--s-focus-ring);
+    box-shadow: 0 0 0 2px rgb(var(--c-coral-200));
+  }
+  .field::placeholder { color: var(--s-text-muted); }
+
+  .kbd {
+    @apply inline-flex h-5 min-w-5 items-center justify-center rounded border px-1 font-mono text-[10px] font-semibold;
+    border: 1px solid var(--s-border-soft);
+    background: var(--s-surface-raised);
+    color: var(--s-text-secondary);
+  }
+
+  .card-focus {
+    outline: 3px solid var(--s-focus-ring);
+    outline-offset: 2px;
+  }
+
+  .ghost {
+    border-style: dashed;
+    border-color: rgb(var(--c-coral-400));
+    background-color: rgb(var(--c-coral-100) / 0.6);
+  }
+
+  /* Density via container style query (Design Token Reactivity skill) */
+  [data-density="compact"] .card { padding: 1rem; border-radius: 1rem; }
+  [data-density="spacious"] .card { padding: 1.75rem; border-radius: 1.75rem; }
+}
+
+/* ── utilities ─────────────────────────────────────────────────────────── */
+@layer utilities {
+  .scrollbar-none {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar { display: none; }
+  .bg-grid {
+    background-image: radial-gradient(rgb(var(--ink) / 0.07) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+  .tabular { font-variant-numeric: tabular-nums; }
+
+  .text-fluid {
+    font-size: clamp(1rem, 5cqi, 2.5rem);
+  }
+  @supports not (font-size: 1cqi) {
+    .text-fluid { font-size: clamp(1rem, 5vw, 2.5rem); }
+  }
+}
+
+/* ── Typography refinements (typography skill) ─────────────────────────── */
+/* Prose measure: cap at ~80 chars (60ch) */
+.prose-steward p { 
+  margin: 0.35rem 0; 
+  max-width: 60ch;
+  overflow-wrap: break-word;
+  /* Typography skill: text-wrap: pretty for body text */
+  text-wrap: pretty;
+}
+.prose-steward ul, .prose-steward ol { 
+  margin: 0.35rem 0; 
+  padding-left: 1.1rem; 
+  list-style: disc; 
+  max-width: 60ch;
+  text-wrap: pretty;
+}
+.prose-steward ol { list-style: decimal; }
+.prose-steward code { 
+  font-size: 0.8em; 
+  background: rgb(var(--ink) / 0.07); 
+  padding: 0.1rem 0.3rem; 
+  border-radius: 0.3rem; 
+}
+.prose-steward pre { 
+  margin: 0.4rem 0; 
+  padding: 0.6rem; 
+  border-radius: 0.5rem; 
+  background: rgb(var(--ink) / 0.07); 
+  overflow: auto; 
+  font-size: 0.8em; 
+}
+.prose-steward pre code { background: none; padding: 0; }
+.prose-steward h1, .prose-steward h2, .prose-steward h3 {
+  font-weight: 600;
+  margin: 0.6rem 0 0.25rem;
+  /* Typography: text-wrap: balance for headlines */
+  text-wrap: balance;
+}
+.prose-steward strong { font-weight: 600; }
+.prose-steward a { 
+  color: rgb(var(--c-coral-700)); 
+  text-decoration: underline; 
+  text-underline-offset: 2px; 
+}
+
+/* Heading scale using clamp() (typography skill: responsive typography) */
+@layer components {
+  h1 { font-size: clamp(1.5rem, 1rem + 2vw, 2.5rem); }
+  h2 { font-size: clamp(1.25rem, 0.875rem + 1.5vw, 1.75rem); }
+  h3 { font-size: clamp(1.1rem, 0.75rem + 1vw, 1.375rem); }
+}

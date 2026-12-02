@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    name: Backend (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+    # A real Postgres so the durable, multi-instance resume path is tested on
+    # every PR (that's what serverless deploys like Vercel depend on). It's a
+    # throwaway container on localhost, so it uses trust auth — no password.
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest pytest-asyncio
+      - name: Install code quality tools
+        if: matrix.python-version == '3.11'
+        run: pip install -r requirements-quality.txt
+      - name: Lint and type check
+        if: matrix.python-version == '3.11'
+        run: |
+          ruff check --select E,F,B --ignore E501 ..
+          mypy --ignore-missing-imports .
+      - name: Run tests (offline mock model + real Postgres)
+        env:
+          USE_MOCK_LLM: "true"
+          TEST_DATABASE_URL: postgresql://postgres@localhost:5432/postgres
+        run: pytest -v
+      - name: Run quality and runbook retrieval gates
+        env:
+          USE_MOCK_LLM: "true"
+          TEST_DATABASE_URL: postgresql://postgres@localhost:5432/postgres
+        run: python -m evals.run_evals --ci --json-out /tmp/opssteward-evals.json
+
+  frontend:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Run frontend tests
+        run: npm test
+      - run: npm run build
