@@ -85,6 +85,26 @@ export interface DecisionPoint {
   approvals: { name: string; args: Record<string, any> }[]; question: string | null; ledger_len: number;
 }
 
+// --- Execution visualizer: the compiled graph's topology (GET /missions/graph) ---
+export type GraphNodeKind = "entry" | "exit" | "agent" | "tools" | "approval" | "middleware" | "custom";
+
+export interface GraphTool { name: string; description: string; gated: boolean; source: "builtin" | "mcp" }
+
+export interface GraphNodeDef {
+  id: string; label: string; kind: GraphNodeKind;
+  /** Middleware hook name (e.g. ``before_model``); null for core nodes. */
+  phase: string | null;
+  /** Names into ``GraphTopology.tools`` bound to this node. */
+  tools: string[];
+}
+
+export interface GraphEdgeDef { source: string; target: string; conditional: boolean }
+
+export interface GraphTopology {
+  nodes: GraphNodeDef[]; edges: GraphEdgeDef[]; tools: GraphTool[];
+  mcp?: { enabled: boolean; tools: string[] };
+}
+
 export type Decision =
   | { type: "approve" }
   | { type: "edit"; edited_action: { name: string; args: Record<string, any> } }

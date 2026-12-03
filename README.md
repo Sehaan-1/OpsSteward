@@ -38,6 +38,7 @@ Most AI agent demos break down when wired into customer-facing or internal opera
 - **Built-In Safeguards, Fallbacks & Observability** — Every model call passes through PII redaction and blocklist guardrails (`GuardrailMiddleware`), transient retry + fallback-model routing (`middleware_pack.py`), and per-run latency/token/cost logging (`mission_telemetry`).
 - **Provider-Agnostic LLM APIs & Offline Pilot** — Works with OpenAI, Anthropic, Google Gemini, Vercel AI Gateway, OpenRouter, Groq, Ollama, or the zero-config `StewardPilot` offline mode, plus per-request client overrides and optional MCP tools (`MCP_SERVERS`) and AG-UI (`/agui`).
 - **Evaluation Harness for Quality, Latency & Cost** — `backend/evals/run_evals.py` benchmarks safety (`asked_before_acting`), RBAC isolation (`rbac_zero_leakage`), retrieval accuracy (`recall@5`, citation precision), LLM-as-judge report quality, latency, and estimated token spend on every CI run.
+- **Live Execution Visualizer** — the compiled LangGraph topology (`GET /missions/graph`) renders as an interactive [React Flow](https://xyflow.dev) canvas beside the chat: nodes pulse while running, badge their latency when done, and turn amber on `interrupt()` approval pauses. The same SSE stream that drives the feed carries `node_start` / `node_end` / `interrupt` events into a typed trace drawer (tool args, results, durations, guardrail hits) — no WebSockets, no polling, no second connection.
 
 ---
 
@@ -90,7 +91,7 @@ sequenceDiagram
 - **Backend & Python API**: Python 3.11 / 3.12, FastAPI, Uvicorn, Pydantic v2, httpx
 - **AI Orchestration & Retrieval**: LangGraph 1.2+, LangChain v1 (`init_chat_model`, `HumanInTheLoopMiddleware`, AG-UI adapter), `pgvector` HNSW cosine search + PostgreSQL `tsvector` FTS
 - **Database & Persistence**: PostgreSQL 16 (`psycopg3` async pool for checkpoints, semantic store, runbooks, and `mission_telemetry`), SQLite option (`CHECKPOINT_DB`)
-- **Frontend**: Next.js 15, React 19, TypeScript, Tailwind CSS, Lucide Icons, Vitest + Testing Library
+- **Frontend**: Next.js 15, React 19, TypeScript, Tailwind CSS, `@xyflow/react` (execution canvas), Lucide Icons, Vitest + Testing Library
 - **Quality, CI/CD & Deployment**: pytest, Ruff, Mypy, GitHub Actions CI, Docker & Docker Compose, GitHub Container Registry (GHCR), Vercel
 
 ---
@@ -113,7 +114,7 @@ sequenceDiagram
 │   ├── persistence.py           # Postgres / SQLite / Memory checkpointer & store setup
 │   ├── db/init.sql              # pgvector knowledge_chunks + mission_telemetry schema & seed
 │   └── evals/                   # Mission & runbook retrieval evaluation suite
-├── frontend/                    # Next.js 15 + TypeScript mission workspace & approval cards
+├── frontend/                    # Next.js 15 + TypeScript mission workspace, approval cards & live execution graph
 ├── docs/runbooks/               # Role-scoped operations runbook fixtures
 ├── examples/copilotkit/         # AG-UI / CopilotKit integration example
 ├── docker-compose.yml           # Full local stack: pgvector + FastAPI + Next.js

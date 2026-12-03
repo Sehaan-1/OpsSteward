@@ -11,6 +11,7 @@ Endpoints:
 - ``GET  /repos/inspect?repo=owner/name``     validate a repo and preview its board
 - ``GET  /repos/mine``                        repositories the visitor's token can access
 - ``GET  /missions``                          starter missions + the sample repo
+- ``GET  /missions/graph``                    LangGraph topology (nodes, edges, tool bindings)
 - ``POST /missions/start``                    start a mission on a repo (SSE)
 - ``POST /missions/{id}/decide``              answer approvals / questions and resume (SSE)
 - ``POST /missions/{id}/continue``            a follow-up goal on the same thread (SSE)
@@ -21,6 +22,11 @@ Endpoints:
 - ``GET  /missions/{id}/timeline``            the feed so far (for reloads)
 - ``GET  /missions/{id}/history``             decision points for time travel
 - ``GET  /capabilities``, ``/model/*``, ``/health``, ``/agui``
+
+Every mission SSE stream also carries the node lifecycle the execution
+visualizer renders: ``node_start`` / ``node_end`` (with ``duration_ms``),
+one ``interrupt`` per paused approval or question, and a closing ``done``
+with ``total_ms``.
 
 A visitor's GitHub token arrives as ``X-GitHub-Token`` and is scoped to the
 request, like the ``X-LLM-*`` model settings. Without one, public repos are
@@ -368,6 +374,18 @@ async def missions():
         available_missions.append(item)
     return {"missions": available_missions, "sample_repo": SAMPLE_REPO_NAME,
             "offline_pilot": using_mock_llm(), "connectors": {"jira": {"configured": jira_ready}}}
+
+
+@app.get("/missions/graph")
+async def graph_topology(request: Request):
+    """The LangGraph topology (nodes, edges, tool bindings) for the execution visualizer.
+
+    Read from the compiled graph itself, so the canvas never hardcodes the
+    workflow structure — middleware, tools and MCP bindings included.
+    """
+    graph = request.app.state.graph
+    mcp = set(((getattr(request.app.state, "capabilities", {}) or {}).get("mcp") or {}).get("tools") or [])
+    return M.graph_topology(graph, mcp)
 
 
 @app.post("/missions/start")

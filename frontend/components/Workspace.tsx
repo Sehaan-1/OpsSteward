@@ -12,9 +12,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowRight, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Github, Hand, Keyboard, ListChecks, ShieldCheck, X } from "lucide-react";
+import { ArrowRight, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Github, Hand, Keyboard, ListChecks, ShieldCheck, Workflow, X } from "lucide-react";
 import ApprovalCard from "./ApprovalCard";
 import BoardPanel from "./BoardPanel";
+import ExecutionPanel from "./ExecutionPanel";
 import Feed from "./Feed";
 import IssueDrawer from "./IssueDrawer";
 import MissionPanel from "./MissionPanel";
@@ -70,7 +71,8 @@ export default function Workspace({ ui, onDecide, onFollowUp, onFork, onLoadHist
   onFork: (cp: string) => void; onLoadHistory: () => void; onPause: () => void;
 }) {
   const size = useSize();
-  const [sheet, setSheet] = useState<null | "board" | "mission">(null);
+  const [sheet, setSheet] = useState<null | "board" | "mission" | "graph">(null);
+  const [rail, setRail] = useState<"board" | "graph">("board");
   const [drawer, setDrawer] = useState<number | null>(null);
   const [help, setHelp] = useState(false);
   const [trayOpen, setTrayOpen] = useState(true);
@@ -114,6 +116,7 @@ export default function Workspace({ ui, onDecide, onFollowUp, onFork, onLoadHist
       if (typing(e) || drawer !== null) return;
       if (e.key === "?") { e.preventDefault(); setHelp((v) => !v); return; }
       if ((e.key === "b" || e.key === "B") && size !== "laptop") { e.preventDefault(); setSheet((s) => (s === "board" ? null : "board")); return; }
+      if ((e.key === "g" || e.key === "G") && size !== "laptop") { e.preventDefault(); setSheet((s) => (s === "graph" ? null : "graph")); return; }
       if (!visible.length || busy) return;
       if (e.key === "j") { e.preventDefault(); setFocus((f) => { const n = Math.min(visible.length - 1, f + 1); scrollTo(n); return n; }); }
       else if (e.key === "k") { e.preventDefault(); setFocus((f) => { const n = Math.max(0, f - 1); scrollTo(n); return n; }); }
@@ -267,11 +270,16 @@ export default function Workspace({ ui, onDecide, onFollowUp, onFork, onLoadHist
           <div className="truncate text-[11px] text-stone-500">{ui.repo} · {ui.decisionsMade} decision{ui.decisionsMade === 1 ? "" : "s"}{ui.branches > 1 ? ` · branch ${ui.branches}` : ""} · <span className="text-coral-700">actions & rewind ›</span></div>
         </button>
         {size === "phone" && (
-          <button type="button" onClick={() => setSheet("board")} className="btn-outline relative h-11 shrink-0 px-3" aria-label="Open the repository board">
-            <Github className="h-4 w-4" aria-hidden="true" /> Board
+          <>
+            <button type="button" onClick={() => setSheet("board")} className="btn-outline relative h-11 shrink-0 px-3" aria-label="Open the repository board">
+              <Github className="h-4 w-4" aria-hidden="true" /> Board
               {needsYou && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-coral-500" />}
-
-          </button>
+            </button>
+            <button type="button" onClick={() => setSheet("graph")} className="btn-outline relative h-11 shrink-0 px-3" aria-label="Open the execution graph">
+              <Workflow className="h-4 w-4" aria-hidden="true" /> Graph
+              {ui.graph.awaitingApproval && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-amber-400" />}
+            </button>
+          </>
         )}
       </div>
 
@@ -284,7 +292,22 @@ export default function Workspace({ ui, onDecide, onFollowUp, onFork, onLoadHist
         </div>
       </main>
 
-      <div className="hidden min-h-0 min-w-0 md:block">{ui.board && <BoardPanel board={ui.board} pending={approvals} onOpen={setDrawer} />}</div>
+      <div className="hidden min-h-0 min-w-0 md:flex md:flex-col md:gap-2">
+        <div className="flex items-center gap-1.5" role="tablist" aria-label="Mission side panel">
+          {(["board", "graph"] as const).map((tab) => (
+            <button key={tab} type="button" role="tab" aria-selected={rail === tab} onClick={() => setRail(tab)}
+                    className={`chip ${rail === tab ? "border-ink bg-ink text-paper" : "border-stone-200 bg-white/60 text-stone-600 hover:text-ink"}`}>
+              {tab === "board" ? "Board" : <><Workflow className="h-3 w-3" aria-hidden="true" /> Execution</>}
+              {tab === "graph" && ui.graph.awaitingApproval && <span className="h-1.5 w-1.5 rounded-full bg-amber-400" aria-label="waiting on you" />}
+            </button>
+          ))}
+        </div>
+        <div className="min-h-0 flex-1">
+          {rail === "board"
+            ? (ui.board && <BoardPanel board={ui.board} pending={approvals} onOpen={setDrawer} />)
+            : <ExecutionPanel graph={ui.graph} />}
+        </div>
+      </div>
 
       {size === "phone" && phoneTray}
 
@@ -296,6 +319,11 @@ export default function Workspace({ ui, onDecide, onFollowUp, onFork, onLoadHist
       {sheet === "mission" && (
         <Sheet title="Mission" onClose={() => setSheet(null)}>
           <MissionPanel ui={ui} onFork={(cp) => { setSheet(null); onFork(cp); }} onLoadHistory={onLoadHistory} onPause={onPause} />
+        </Sheet>
+      )}
+      {sheet === "graph" && (
+        <Sheet title="Execution" onClose={() => setSheet(null)}>
+          <div className="h-[74dvh]"><ExecutionPanel graph={ui.graph} /></div>
         </Sheet>
       )}
       {drawer !== null && ui.board && (
