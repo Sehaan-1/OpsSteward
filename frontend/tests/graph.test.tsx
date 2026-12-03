@@ -76,7 +76,7 @@ describe("applyAgentEvent — graphState", () => {
     expect(paused.nodes.tools.status).toBe("awaiting_approval");
     expect(paused.awaitingApproval).toBe(true);
     expect(paused.running).toBe(false); // done does not clear a pending approval
-    expect(paused.nodes.tools.interrupts).toBe(2); // interrupt event + node_end flag
+    expect(paused.nodes.tools.interrupts).toBe(1); // counted once, by the interrupt event — not the node_end flag
 
     const resumed = applyAgentEvent(paused, { type: "node_start", node: "tools", ts: 500 });
     expect(resumed.nodes.tools.status).toBe("running");
@@ -121,11 +121,14 @@ describe("applyAgentEvent — traceLog", () => {
       { type: "tool_result", id: "c1", name: "comment", node: "tools", ts: 340, content: "Commented on #7.", status: "ok" },
       { type: "tool_calls", node: "model", ts: 400, calls: [{ id: "c2", name: "close_issue", args: { number: 5 } }] },
       { type: "tool_result", id: "c2", name: "close_issue", node: "tools", ts: 460, content: "User rejected: keep it open", status: "rejected" },
+      { type: "tool_calls", node: "model", ts: 500, calls: [{ id: "c3", name: "read_file", args: { path: "x.md" } }] },
+      { type: "tool_result", id: "c3", name: "read_file", node: "tools", ts: 520, content: "Couldn't read x.md: 404", status: "error" },
     ]);
     const tools = g.trace.filter((e) => e.kind === "tool");
-    expect(tools).toHaveLength(2);
+    expect(tools).toHaveLength(3);
     expect(tools[0]).toMatchObject({ tool: "comment", callId: "c1", status: "ok", durationMs: 240, node: "tools" });
     expect(tools[1]).toMatchObject({ tool: "close_issue", status: "rejected", durationMs: 60 });
+    expect(tools[2]).toMatchObject({ tool: "read_file", status: "error", durationMs: 20 }); // errors stay errors
     expect(tools[0].result).toBe("Commented on #7.");
     expect(tools[0].args).toEqual({ number: 7, body: "hi" });
   });
@@ -151,9 +154,11 @@ describe("layoutGraph", () => {
     expect(first.model.y).toBeLessThan(first.tools.y);
     // The conditional exit shares the executor's layer.
     expect(first.tools.y).toBe(first["__end__"].y);
-    // A single chain: one column, centered.
-    expect(first["__start__"].x).toBe(0);
-    expect(first.model.x).toBe(0);
+    // A single chain: one column. React Flow anchors top-left, so each node is
+    // offset by half its width — the spine (x + half-width) is visually centered.
+    expect(first["__start__"].x).toBe(-48);  // 96px pill
+    expect(first.model.x).toBe(-100);        // 200px card
+    expect(first["__start__"].x + 48).toBe(first.model.x + 100);
   });
 
   it("spreads parallel nodes within a layer and survives a missing __start__", () => {

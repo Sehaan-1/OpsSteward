@@ -88,7 +88,9 @@ export default function ExecutionGraph({ topology, graph, selected, onSelect }: 
   })), [topology, positions, graph.nodes, selected]);
 
   const edges = useMemo<Edge[]>(() => topology.edges.map((e, i) => {
-    const live = active.has(e.source) || active.has(e.target);
+    // Only the edge *into* the running node pulses — the transition that just
+    // happened — so a running node's not-yet-taken outgoing edges stay still.
+    const live = active.has(e.target);
     return {
       id: `${e.source}->${e.target}#${i}`, source: e.source, target: e.target, animated: live,
       style: live ? { stroke: "rgb(var(--c-coral-500))", strokeWidth: 1.8 }

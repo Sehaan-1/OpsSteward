@@ -110,13 +110,14 @@ export function applyAgentEvent(state: GraphState, ev: any): GraphState {
       const at: number = ev.ts ?? now();
       const prev = runOf(state, ev.node);
       // An interrupted node is paused, not done: it stays amber until the run resumes.
+      // (`interrupted` drives the status only — pauses are counted once, by the
+      // `interrupt` event that precedes it.)
       const status: NodeStatus = ev.error ? "error" : ev.interrupted ? "awaiting_approval" : "completed";
       const next = withRun(state, ev.node, {
         ...prev, status,
         totalMs: prev.totalMs + (ev.duration_ms || 0),
         lastMs: ev.duration_ms ?? null,
         lastError: ev.error ?? null,
-        interrupts: prev.interrupts + (ev.interrupted ? 1 : 0),
         lastAt: at,
       });
       return withTrace(
@@ -153,7 +154,8 @@ export function applyAgentEvent(state: GraphState, ev: any): GraphState {
 
     case "tool_result": {
       const at: number = ev.ts ?? now();
-      const status: TraceStatus = ev.status === "rejected" || ev.status === "edited" ? ev.status : "ok";
+      const status: TraceStatus = ev.status === "rejected" || ev.status === "edited" || ev.status === "error"
+        ? ev.status : "ok";
       const trace = state.trace.slice();
       for (let i = trace.length - 1; i >= 0; i--) {
         const e = trace[i];
@@ -222,6 +224,12 @@ export interface Point { x: number; y: number }
 
 const COL_GAP = 248;
 const ROW_GAP = 104;
+// React Flow anchors a node at its top-left corner, so each node is shifted
+// back by half its rendered width to keep the vertical spine visually
+// centered. Keep in sync with ExecutionGraph's `w-[200px]` cards and
+// `w-[96px]` entry/exit pills.
+const CARD_HALF_W = 100;
+const PILL_HALF_W = 48;
 
 export function layoutGraph(topology: GraphTopology | null): Record<string, Point> {
   const positions: Record<string, Point> = {};
@@ -247,6 +255,7 @@ export function layoutGraph(topology: GraphTopology | null): Record<string, Poin
   // Defensive: anything unreachable (no __start__, disconnected node) gets the last layer.
   const maxDepth = Math.max(0, ...depth.values());
   const layers = new Map<number, string[]>();
+  const kinds = new Map(topology.nodes.map((n) => [n.id, n.kind]));
   for (const n of topology.nodes) {
     const d = depth.get(n.id) ?? maxDepth + 1;
     const list = layers.get(d) ?? [];
@@ -255,7 +264,10 @@ export function layoutGraph(topology: GraphTopology | null): Record<string, Poin
   }
   for (const [d, ids] of layers) {
     ids.forEach((id, i) => {
-      positions[id] = { x: (i - (ids.length - 1) / 2) * COL_GAP, y: d * ROW_GAP };
+      const center = (i - (ids.length - 1) / 2) * COL_GAP;
+      const kind = kinds.get(id);
+      const half = kind === "entry" || kind === "exit" ? PILL_HALF_W : CARD_HALF_W;
+      positions[id] = { x: center - half, y: d * ROW_GAP };
     });
   }
   return positions;
