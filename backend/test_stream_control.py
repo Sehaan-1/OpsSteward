@@ -13,7 +13,7 @@ async def test_stream_omits_control_for_older_langgraph(monkeypatch):
         async def astream(self, command_input, *, config, stream_mode):
             assert command_input == {"input": "goal"}
             assert config == {"configurable": {"thread_id": "old"}}
-            assert stream_mode == ["updates", "messages", "custom"]
+            assert stream_mode == ["updates", "messages", "custom", "tasks"]
             yield "custom", {"message": "working"}
 
     monkeypatch.setattr(run_control, "CANCEL_SUPPORTED", False)
@@ -21,8 +21,9 @@ async def test_stream_omits_control_for_older_langgraph(monkeypatch):
     monkeypatch.setattr(run_control, "release", release)
     monkeypatch.setattr("steward.agent.snapshot", AsyncMock(return_value={"type": "state", "status": "completed"}))
     events = [e async for e in stream_mission(OldGraph(), "old", {"input": "goal"})]
-    assert events == [{"type": "progress", "message": "working"},
-                      {"type": "state", "status": "completed"}, {"type": "done"}]
+    assert [e["type"] for e in events] == ["progress", "state", "done"]
+    assert events[0] == {"type": "progress", "message": "working"}
+    assert events[-1]["type"] == "done" and events[-1]["thread_id"] == "old" and events[-1]["total_ms"] >= 0
     release.assert_called_once_with("old")
     assert not run_control.is_active("old")
 

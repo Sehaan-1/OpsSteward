@@ -15,6 +15,7 @@ export const SHORTCUTS: [string, string][] = [
   ["L", "Approve all low-risk actions"],
   ["1 – 9", "Pick an option when the steward asks"],
   ["B", "Board (on phones and tablets)"],
+  ["G", "Execution graph (on phones and tablets)"],
   ["?", "Show this list"],
   ["Esc", "Close dialogs and drawers"],
 ];

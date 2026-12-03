@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import { Approval, Board, Decision, DecisionPoint, MissionMetrics, MissionState, Question, Report, describeCall, getJSON, postJSON, stream } from "./api";
+import { GraphState, applyAgentEvent, initialGraphState } from "./agentStream";
 import { describeError } from "./modelSettings";
 
 export type CallStatus = "running" | "pending" | "ok" | "rejected" | "edited" | "responded" | "error";
@@ -40,12 +41,14 @@ export interface MissionUI {
   branches: number;
   history: DecisionPoint[];
   error: string | null;
+  /** Execution-visualizer state (graph timings + trace log), folded from the same SSE stream. */
+  graph: GraphState;
 }
 
 const initial: MissionUI = {
   threadId: null, title: "", missionId: null, goal: "", repo: "", mode: "fixture", canWrite: true, feed: [], board: null,
   pending: { approvals: [], question: null }, status: "idle", streaming: false, report: null, autonomy: "careful",
-  decisionsMade: 0, branches: 1, history: [], error: null,
+  decisionsMade: 0, branches: 1, history: [], error: null, graph: initialGraphState(),
 };
 
 let seq = 0;
@@ -84,6 +87,14 @@ function applyResult(feed: Entry[], ev: any, pendingName?: boolean): boolean {
 }
 
 function reduce(s: MissionUI, a: Action): MissionUI {
+  // Every SSE event also folds into the execution-visualizer state (lib/agentStream):
+  // node timings for the canvas, the trace log for the drawer.
+  return a.type === "event"
+    ? { ...reduceCore(s, a), graph: applyAgentEvent(s.graph, a.event) }
+    : reduceCore(s, a);
+}
+
+function reduceCore(s: MissionUI, a: Action): MissionUI {
   switch (a.type) {
     case "reset":
       return { ...initial, goal: a.goal, title: a.title, missionId: a.missionId, repo: a.repo, autonomy: a.autonomy,
@@ -92,21 +103,28 @@ function reduce(s: MissionUI, a: Action): MissionUI {
       return { ...s, streaming: a.on, status: a.on && s.status === "idle" ? "streaming" : s.status };
     case "decided":
       return { ...s, feed: [...s.feed, ...a.entries], decisionsMade: s.decisionsMade + a.count,
-               pending: { approvals: [], question: null }, streaming: true, status: "streaming" };
+               pending: { approvals: [], question: null }, streaming: true, status: "streaming",
+               graph: { ...s.graph, running: true, finishedAt: null } };
     case "history":
       return { ...s, history: a.points };
     case "branch":
       return { ...s, branches: s.branches + 1, streaming: true, status: "streaming", pending: { approvals: [], question: null },
+               graph: initialGraphState(),
                feed: [...s.feed, { kind: "system", id: uid(), tone: "branch",
                  text: `Rewound to an earlier decision — this is branch ${s.branches + 1}. The board is back to how it was then${s.mode === "live" ? "; anything already done on GitHub stays done" : ""}.` }] };
     case "error":
-      return { ...s, error: a.message, streaming: false, status: s.status === "starting" || s.status === "streaming" ? "idle" : s.status };
+      return { ...s, error: a.message, streaming: false, status: s.status === "starting" || s.status === "streaming" ? "idle" : s.status,
+               graph: { ...s.graph, running: false } };
     case "restore":
       return { ...s, threadId: a.threadId, title: a.title, goal: a.state.goal || "", missionId: a.state.mission_id,
                repo: a.state.repo || a.state.world?.repo?.full_name || "", mode: a.state.world?.mode || "fixture",
                canWrite: !!a.state.world?.can_write, feed: a.feed, board: a.state.world, pending: a.state.pending,
                status: a.state.status, report: a.state.report, autonomy: a.state.autonomy, streaming: false,
-               history: a.history, decisionsMade: a.decisionsMade, branches: 1, error: null };
+               history: a.history, decisionsMade: a.decisionsMade, branches: 1, error: null,
+               // The timeline replays the feed, not node tasks; the graph starts fresh,
+               // but a mission restored mid-approval still shows as waiting on you.
+               graph: { ...initialGraphState(),
+                        awaitingApproval: a.state.status === "awaiting_approval" || a.state.status === "awaiting_answer" } };
     case "event": {
       const ev = a.event;
       const feed = s.feed.slice();
